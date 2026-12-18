@@ -390,6 +390,13 @@ def test_roles_audit_profile_devices_and_outage(stack):
     assert client.get("/internal/v1/ledger").status_code == 404
     assert client.get("/health").status_code == 200
     assert client.get("/openapi.json").status_code == 200
+    root = client.get("/")
+    assert root.status_code == 200
+    assert root.json()["service"] == "gateway"
+    page = client.get("/", headers={"Accept": "text/html"})
+    assert page.status_code == 200
+    assert "API documentation" in page.text
+    assert "Mobile app" in page.text
 
 
 def test_login_rate_limit(tmp_path):

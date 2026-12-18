@@ -9,7 +9,7 @@ from collections.abc import Callable
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -145,14 +145,51 @@ def install_common(
     if include_root:
 
         @app.get("/", tags=["operations"])
-        def root():
-            return {
+        def root(request: Request):
+            payload = {
                 "service": settings.service_name,
                 "docs": "/docs",
                 "openapi": "/openapi.json",
                 "simulated": True,
                 "note": "Synthetic portfolio data. This is not a licensed bank.",
             }
+            if "text/html" not in request.headers.get("accept", ""):
+                return payload
+            links = [
+                ("/docs", "API documentation"),
+                ("/openapi.json", "OpenAPI specification"),
+            ]
+            if settings.environment in {"local", "test"}:
+                links.extend(
+                    [
+                        ("http://127.0.0.1:8081", "Mobile app"),
+                        ("http://127.0.0.1:8090", "Operations dashboard"),
+                    ]
+                )
+            items = "".join(f'<li><a href="{href}">{label}</a></li>' for href, label in links)
+            page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecureBank API</title>
+  <style>
+    body {{ margin: 0; background: #12151c; color: #f4efe6; font-family: Georgia, serif; }}
+    main {{ max-width: 36rem; margin: 4rem auto; padding: 0 1.25rem; }}
+    a {{ color: #d08a4c; }}
+    .note {{ color: #b7b1a6; }}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="note">Synthetic portfolio data. This is not a licensed bank.</p>
+    <h1>SecureBank {settings.service_name}</h1>
+    <p>This address is the API.</p>
+    <ul>{items}</ul>
+  </main>
+</body>
+</html>"""
+            return HTMLResponse(page)
 
 
 def enforce_rate_limit(store, settings: Settings, bucket: str, identity: str, limit: int, window: int) -> None:
