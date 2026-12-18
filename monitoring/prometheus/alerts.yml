@@ -1,0 +1,24 @@
+groups:
+  - name: securebank
+    rules:
+      - alert: SecureBankTargetDown
+        expr: up{job="securebank"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "A SecureBank service target is down"
+      - alert: SecureBankHighErrorRate
+        expr: sum(rate(securebank_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(securebank_http_requests_total[5m])), 0.001) > 0.05
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "HTTP 5xx rate is above 5 percent"
+      - alert: SecureBankHighLatency
+        expr: histogram_quantile(0.95, sum(rate(securebank_http_request_duration_seconds_bucket[5m])) by (le, service)) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 latency is above one second"

@@ -1,0 +1,90 @@
+stages:
+  - Install dependencies
+  - Lint
+  - Unit test
+  - Build
+  - Package
+  - Deploy staging
+
+variables:
+  ENABLE_STORE_DISTRIBUTION: "false"
+
+.node:
+  image: node:22
+  cache:
+    key:
+      files:
+        - mobile/package-lock.json
+    paths:
+      - mobile/node_modules
+  before_script:
+    - cd mobile
+    - npm ci
+
+mobile-install:
+  extends: .node
+  stage: Install dependencies
+  script:
+    - npm ls expo expo-router --depth=0
+
+mobile-test:
+  extends: .node
+  stage: Unit test
+  needs: ["mobile-install"]
+  script:
+    - npm test
+
+android-build:
+  stage: Build
+  tags: [android, linux]
+  image: reactnativecommunity/react-native-android:latest
+  needs: ["mobile-test"]
+  script:
+    - cd mobile
+    - npm ci
+    - npx expo prebuild --platform android --no-install
+    - cd android && ./gradlew test assembleRelease bundleRelease
+  artifacts:
+    paths:
+      - mobile/android/app/build/outputs/
+    expire_in: 7 days
+  rules:
+    - when: manual
+
+ios-build:
+  stage: Build
+  tags: [macos, xcode, ios]
+  needs: ["mobile-test"]
+  script:
+    - cd mobile
+    - npm ci
+    - npx expo prebuild --platform ios --no-install
+    - xcodebuild -workspace ios/securebank.xcworkspace -scheme securebank -sdk iphonesimulator -destination "platform=iOS Simulator,name=iPhone 16" test
+  rules:
+    - when: manual
+
+fastlane-internal:
+  stage: Package
+  tags: [macos, xcode]
+  needs: ["ios-build", "android-build"]
+  script:
+    - cd mobile
+    - bundle install
+    - bundle exec fastlane ios build_local
+    - bundle exec fastlane android build_local
+  rules:
+    - when: manual
+
+store-distribution:
+  stage: Deploy staging
+  tags: [macos, xcode]
+  script:
+    - |
+      if [ "$ENABLE_STORE_DISTRIBUTION" != "true" ]; then
+        echo "Store distribution is disabled until developer credentials and an approval exist."
+        exit 1
+      fi
+    - cd mobile && bundle exec fastlane ios beta && bundle exec fastlane android internal
+  rules:
+    - when: manual
+  allow_failure: false

@@ -1,0 +1,11 @@
+.venv
+**/__pycache__
+**/*.pyc
+.git
+artifacts
+node_modules
+mobile/node_modules
+.expo
+.terraform
+*.db
+.env

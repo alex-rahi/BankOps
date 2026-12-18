@@ -1,0 +1,223 @@
+.python:
+  image: python:3.14-slim
+  cache:
+    key:
+      files:
+        - requirements.txt
+        - requirements-dev.txt
+    paths:
+      - .cache/pip
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install -r requirements-dev.txt
+
+validate:
+  extends: .python
+  stage: Validate
+  script:
+    - python -m compileall -q services tests scripts
+
+install:
+  extends: .python
+  stage: Install dependencies
+  script:
+    - python -c "import fastapi, sqlalchemy, jwt, bcrypt, httpx"
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - requirements.lock
+
+lint:
+  extends: .python
+  stage: Lint
+  needs: ["install"]
+  script:
+    - python -m compileall -q services tests scripts
+    - python scripts/security_scan.py
+
+unit-test:
+  extends: .python
+  stage: Unit test
+  needs: ["lint"]
+  script:
+    - mkdir -p artifacts
+    - pytest --junitxml=artifacts/junit.xml --cov=services --cov=tests --cov-report=xml:artifacts/coverage.xml --cov-report=term-missing
+  coverage: '/TOTAL\s+\d+\s+\d+\s+(\d+)%/'
+  artifacts:
+    when: always
+    reports:
+      junit: artifacts/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: artifacts/coverage.xml
+    paths:
+      - artifacts/coverage.xml
+
+secret-scan:
+  stage: Security scan
+  image:
+    name: zricethezav/gitleaks:v8.24.3
+    entrypoint: [""]
+  needs: []
+  script:
+    - gitleaks detect --source . --redact --verbose --config .gitleaks.toml
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+dependency-scan:
+  extends: .python
+  stage: Security scan
+  needs: ["install"]
+  script:
+    - pip install pip-audit
+    - pip-audit -r requirements.txt
+
+image-scan:
+  stage: Security scan
+  image:
+    name: aquasec/trivy:0.58.1
+    entrypoint: [""]
+  needs: []
+  script:
+    - trivy fs --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed .
+    - trivy fs --format cyclonedx --output artifacts/sbom.cdx.json .
+  artifacts:
+    paths:
+      - artifacts/sbom.cdx.json
+    expire_in: 30 days
+
+container-build:
+  stage: Build
+  image: alpine:3.21
+  needs: ["unit-test"]
+  script:
+    - |
+      echo "Image publishing is disabled."
+      echo "The Dockerfile is the build definition. Pushing requires ENABLE_IMAGE_PUSH=true"
+      echo "and a runner tagged docker-build. Privileged DinD is not the default. See docs/runners.md."
+      if [ "$ENABLE_IMAGE_PUSH" = "true" ]; then
+        echo "This job refuses to push from an unprivileged image. Use a dedicated docker-build runner."
+        exit 1
+      fi
+
+integration:
+  extends: .python
+  stage: Integration test
+  needs: ["unit-test"]
+  script:
+    - pytest tests/test_banking.py tests/test_ops.py
+
+package-notes:
+  stage: Package
+  image: alpine:3.21
+  needs: ["unit-test"]
+  script:
+    - mkdir -p artifacts
+    - |
+      cat > artifacts/release-notes.md <<EOF
+      # ${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
+      Pipeline: ${CI_PIPELINE_URL}
+      Commit: ${CI_COMMIT_SHA}
+      Store distribution: disabled
+      AWS apply: disabled
+      EOF
+  artifacts:
+    paths:
+      - artifacts/release-notes.md
+
+deploy-dev:
+  extends: .python
+  stage: Deploy development
+  environment:
+    name: development
+    url: http://127.0.0.1:8080
+  resource_group: development
+  needs: ["integration"]
+  script:
+    - echo "Development deploy is a local or cluster rollout of the reviewed image."
+    - echo "This job does not call AWS."
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy-staging:
+  extends: .python
+  stage: Deploy staging
+  environment:
+    name: staging
+  resource_group: staging
+  needs: ["deploy-dev"]
+  script:
+    - echo "Staging deploy waits for an environment-scoped manual approval when GitLab Premium rules are enabled."
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+
+uat:
+  stage: User acceptance testing
+  image: alpine:3.21
+  needs: ["deploy-staging"]
+  script:
+    - echo "UAT evidence is attached to the merge request. See docs/testing/test-plan.md."
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  allow_failure: false
+
+production-approval:
+  stage: Production approval
+  image: alpine:3.21
+  environment:
+    name: production
+    action: prepare
+  needs: ["uat"]
+  script:
+    - echo "Record the approver in the job log. This job does not deploy."
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  allow_failure: false
+
+deploy-production:
+  stage: Deploy production
+  image: alpine:3.21
+  environment:
+    name: production
+  resource_group: production
+  needs: ["production-approval"]
+  script:
+    - |
+      if [ "$ENABLE_PRODUCTION_DEPLOY" != "true" ]; then
+        echo "ENABLE_PRODUCTION_DEPLOY is not true. Refusing to deploy."
+        exit 1
+      fi
+    - echo "Production rollout would apply the approved image here."
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+
+verify-production:
+  stage: Post-deployment verification
+  image: alpine:3.21
+  needs: ["deploy-production"]
+  script:
+    - echo "Smoke checks belong here once a production URL exists."
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+
+rollback-production:
+  stage: Rollback
+  image: alpine:3.21
+  environment:
+    name: production
+    action: stop
+  resource_group: production
+  needs: ["deploy-production"]
+  script:
+    - echo "Rollback selects the previous successful image and rolls the deployment."
+    - echo "Local exercise: make rollback"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual

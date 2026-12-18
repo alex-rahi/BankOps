@@ -1,0 +1,9 @@
+# Example GitLab groups. Code owner enforcement requires a paid GitLab tier.
+# On the free tier this file documents the expected reviewers.
+
+* @securebank/platform
+services/ @securebank/backend
+mobile/ @securebank/mobile
+infra/ @securebank/infrastructure
+.gitlab-ci.yml @securebank/platform
+docs/compliance/ @securebank/security

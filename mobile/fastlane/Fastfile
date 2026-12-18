@@ -1,0 +1,28 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "Prepare an iOS build. Does not upload."
+  lane :build_local do
+    UI.user_error!("Store distribution is disabled.") if ENV["ENABLE_STORE_DISTRIBUTION"] == "true" && ENV["FASTLANE_APPLE_APPLICATION_SPECIFIC_PASSWORD"].to_s.empty?
+    sh("cd .. && npx expo prebuild --platform ios --no-install")
+  end
+
+  desc "TestFlight upload. Refuses to run until distribution is explicitly enabled."
+  lane :beta do
+    UI.user_error!("Set ENABLE_STORE_DISTRIBUTION=true only after credentials and approval exist.") unless ENV["ENABLE_STORE_DISTRIBUTION"] == "true"
+    UI.user_error!("Missing App Store Connect API key.") if ENV["APP_STORE_CONNECT_API_KEY_PATH"].to_s.empty?
+  end
+end
+
+platform :android do
+  desc "Prepare an Android build. Does not upload."
+  lane :build_local do
+    sh("cd .. && npx expo prebuild --platform android --no-install")
+  end
+
+  desc "Play internal track. Refuses to run until distribution is explicitly enabled."
+  lane :internal do
+    UI.user_error!("Set ENABLE_STORE_DISTRIBUTION=true only after credentials and approval exist.") unless ENV["ENABLE_STORE_DISTRIBUTION"] == "true"
+    UI.user_error!("Missing Play service account JSON.") if ENV["SUPPLY_JSON_KEY"].to_s.empty?
+  end
+end

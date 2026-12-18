@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: securebank
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - auth:8000
+          - accounts:8000
+          - transactions:8000
+          - transfers:8000
+          - notifications:8000
+          - audit:8000
+          - gateway:8000
+          - ops:8000

@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "SecureBank",
+    "slug": "securebank",
+    "scheme": "securebank",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router", "expo-status-bar", "expo-secure-store"],
+    "ios": {
+      "bundleIdentifier": "test.example.securebank",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "test.example.securebank"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecureBank Operations</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <div class="mark">SB</div>
+      <p class="word">SecureBank</p>
+      <p class="sub">Operations</p>
+      <nav aria-label="Sections">
+        <a href="#health">Health</a>
+        <a href="#dora">DORA</a>
+        <a href="#pipelines">Pipelines</a>
+        <a href="#releases">Releases</a>
+        <a href="#mobile">Mobile</a>
+        <a href="#security">Security</a>
+        <a href="#approvals">Approvals</a>
+        <a href="#incidents">Incidents</a>
+        <a href="#audit">Audit</a>
+        <a href="#infrastructure">Infrastructure</a>
+      </nav>
+    </aside>
+    <main>
+      <header class="top">
+        <div>
+          <p class="eyebrow">SecureBank Mobile DevSecOps</p>
+          <h1>Delivery and reliability</h1>
+        </div>
+        <div class="actions">
+          <p id="mode" class="pill" role="status">Loading</p>
+          <button id="refresh" type="button">Refresh</button>
+          <button id="incident" type="button">Simulate incident</button>
+          <button id="rollback" type="button">Roll back locally</button>
+        </div>
+      </header>
+      <p id="mode-copy" class="lede"></p>
+      <p id="error" class="error" hidden></p>
+
+      <section id="health">
+        <h2>Live service health</h2>
+        <div id="services" class="grid"></div>
+      </section>
+
+      <section id="dora">
+        <h2>DORA metrics</h2>
+        <p class="hint" id="dora-note"></p>
+        <div id="dora-metrics" class="metrics"></div>
+      </section>
+
+      <section id="pipelines" class="split">
+        <div>
+          <h2>Pipeline history</h2>
+          <div id="pipelines-table"></div>
+        </div>
+        <div>
+          <h2>Release history</h2>
+          <div id="releases"></div>
+        </div>
+      </section>
+
+      <section id="mobile">
+        <h2>Mobile versions</h2>
+        <div id="mobile-versions" class="grid"></div>
+      </section>
+
+      <section id="security" class="split">
+        <div>
+          <h2>Sample security queue</h2>
+          <p class="hint">These rows ship with the demo so the exception workflow is visible. They are not scanner output.</p>
+          <div id="findings"></div>
+        </div>
+        <div>
+          <h2>Local scanner report</h2>
+          <div id="scan"></div>
+        </div>
+      </section>
+
+      <section id="approvals">
+        <h2>Pending approvals</h2>
+        <p class="hint">A decision here is stored on this machine. It does not approve a GitLab environment or a store submission.</p>
+        <div id="approvals-list"></div>
+      </section>
+
+      <section id="incidents" class="split">
+        <div>
+          <h2>Incidents</h2>
+          <div id="incidents-list"></div>
+        </div>
+        <div>
+          <h2>Infrastructure</h2>
+          <div id="infrastructure"></div>
+        </div>
+      </section>
+
+      <section id="audit">
+        <h2>Recent audit events</h2>
+        <p class="hint">Live rows come from the local audit service. An empty table means that service is not running.</p>
+        <div id="audit-list"></div>
+      </section>
+    </main>
+  </div>
+  <script>
+    window.SECUREBANK_OPS_TOKEN = "__OPS_TOKEN__";
+  </script>
+  <script src="/app.js"></script>
+</body>
+</html>

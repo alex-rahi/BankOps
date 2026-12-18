@@ -1,0 +1,6 @@
+apiVersion: v2
+name: securebank
+description: Synthetic SecureBank services. Not a production bank deployment by itself.
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

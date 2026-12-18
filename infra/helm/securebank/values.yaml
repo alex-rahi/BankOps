@@ -1,0 +1,43 @@
+image:
+  repository: securebank
+  tag: local
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+services:
+  - name: auth
+    module: auth_service.main:app
+  - name: accounts
+    module: account_service.main:app
+  - name: transactions
+    module: transaction_service.main:app
+  - name: transfers
+    module: transfer_service.main:app
+  - name: notifications
+    module: notification_service.main:app
+  - name: audit
+    module: audit_service.main:app
+  - name: gateway
+    module: gateway_service.main:app
+    serviceType: ClusterIP
+  - name: ops
+    module: ops_service.main:app
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+ingress:
+  enabled: false
+  host: bank.example.test
+
+externalSecrets:
+  enabled: false
+
+environment: local
+demoMode: true

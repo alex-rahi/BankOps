@@ -1,0 +1,14 @@
+title = "SecureBank secret scan"
+
+[allowlist]
+description = "Local demo placeholders and lockfiles"
+paths = [
+  '''requirements\.lock''',
+  '''mobile/package-lock\.json''',
+  '''\.env\.example''',
+]
+regexes = [
+  '''local-dev-only-change-me''',
+  '''local-dev-internal-token''',
+  '''local-ops-demo-token''',
+]

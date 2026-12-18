@@ -1,0 +1,38 @@
+{
+  "pipelines": [
+    {"id": "pipe-1838", "project": "securebank", "ref": "feature/transfer-memo", "status": "success", "source": "merge_request", "stage": "unit_test", "updated_at": "2026-12-15T14:12:00Z", "origin": "simulation"},
+    {"id": "pipe-1841", "project": "securebank", "ref": "main", "status": "failed", "source": "push", "stage": "security_scan", "updated_at": "2026-12-16T09:40:00Z", "origin": "simulation"},
+    {"id": "pipe-1844", "project": "securebank", "ref": "main", "status": "success", "source": "push", "stage": "deploy_staging", "updated_at": "2026-12-16T15:04:00Z", "origin": "simulation"},
+    {"id": "pipe-1848", "project": "mobile", "ref": "release/1.5.0", "status": "manual", "source": "web", "stage": "production_approval", "updated_at": "2026-12-17T18:02:00Z", "origin": "simulation"}
+  ],
+  "releases": [
+    {"id": "rel-1120", "service": "mobile", "version": "1.4.0", "environment": "production", "status": "succeeded", "committed_at": "2026-11-20T12:00:00Z", "deployed_at": "2026-11-20T18:00:00Z", "origin": "simulation"},
+    {"id": "rel-1124", "service": "transfers", "version": "1.8.1", "environment": "production", "status": "succeeded", "committed_at": "2026-11-24T15:00:00Z", "deployed_at": "2026-11-24T19:00:00Z", "origin": "simulation"},
+    {"id": "rel-1201", "service": "accounts", "version": "1.6.0", "environment": "production", "status": "succeeded", "committed_at": "2026-12-01T13:00:00Z", "deployed_at": "2026-12-01T22:00:00Z", "origin": "simulation"},
+    {"id": "rel-1205", "service": "gateway", "version": "1.9.0", "environment": "production", "status": "failed", "committed_at": "2026-12-05T14:00:00Z", "deployed_at": "2026-12-05T16:10:00Z", "failed_at": "2026-12-05T16:12:00Z", "recovered_at": "2026-12-05T16:47:00Z", "origin": "simulation"},
+    {"id": "rel-1209", "service": "auth", "version": "1.7.2", "environment": "production", "status": "succeeded", "committed_at": "2026-12-09T11:00:00Z", "deployed_at": "2026-12-09T14:00:00Z", "origin": "simulation"},
+    {"id": "rel-1212", "service": "mobile", "version": "1.5.0", "environment": "production", "status": "succeeded", "committed_at": "2026-12-12T08:00:00Z", "deployed_at": "2026-12-12T22:00:00Z", "origin": "simulation"},
+    {"id": "rel-1216", "service": "notifications", "version": "1.2.0", "environment": "production", "status": "succeeded", "committed_at": "2026-12-16T13:00:00Z", "deployed_at": "2026-12-16T18:00:00Z", "origin": "simulation"},
+    {"id": "rel-stg-1217", "service": "transfers", "version": "1.8.2", "environment": "staging", "status": "succeeded", "committed_at": "2026-12-17T10:00:00Z", "deployed_at": "2026-12-17T12:00:00Z", "origin": "simulation"}
+  ],
+  "mobile_versions": [
+    {"platform": "ios", "version": "1.5.0", "build": "150", "track": "internal — not submitted", "status": "build_prepared", "origin": "simulation"},
+    {"platform": "android", "version": "1.5.0", "build": "150", "track": "internal — not submitted", "status": "build_prepared", "origin": "simulation"}
+  ],
+  "security_findings": [
+    {"id": "sim-1", "severity": "medium", "tool": "sample", "component": "example-lib 1.2.0", "status": "exception_requested", "origin": "simulation", "note": "Sample queue row for the exception workflow. This is not a scanner result."},
+    {"id": "sim-2", "severity": "low", "tool": "sample", "component": "demo-header", "status": "accepted", "origin": "simulation", "note": "Sample accepted risk with an expiry of 2026-12-31. Not a scanner result."}
+  ],
+  "approvals": [
+    {"id": "apr-441", "title": "Production mobile 1.5.0", "environment": "production", "status": "pending", "requested_at": "2026-12-17T18:00:00Z", "origin": "simulation"}
+  ],
+  "infrastructure": [
+    {"name": "VPC and EKS", "environment": "development", "status": "not_provisioned", "detail": "Terraform create_infrastructure defaults to false."},
+    {"name": "VPC and EKS", "environment": "staging", "status": "not_provisioned", "detail": "No AWS account is required for the local demonstration."},
+    {"name": "VPC and EKS", "environment": "production", "status": "not_provisioned", "detail": "Apply remains a manual, approved action."}
+  ],
+  "incidents": [
+    {"id": "inc-sim-1205", "summary": "Gateway error rate exceeded the staging threshold during the simulated 1.9.0 release.", "severity": "high", "status": "resolved", "service": "gateway", "opened_at": "2026-12-05T16:12:00Z", "recovered_at": "2026-12-05T16:47:00Z", "origin": "simulation", "resolution": "Simulated rollback to gateway 1.8.4."}
+  ],
+  "local_events": []
+}

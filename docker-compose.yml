@@ -1,0 +1,219 @@
+name: securebank
+
+x-env: &env
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me}
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-dev-internal-token}
+  OPS_API_TOKEN: ${OPS_API_TOKEN:-local-ops-demo-token}
+  SEED_ON_START: "true"
+  DEMO_MODE: "true"
+  ENVIRONMENT: local
+  BCRYPT_ROUNDS: "10"
+  AUTH_URL: http://auth:8000
+  ACCOUNTS_URL: http://accounts:8000
+  TRANSACTIONS_URL: http://transactions:8000
+  TRANSFERS_URL: http://transfers:8000
+  NOTIFICATIONS_URL: http://notifications:8000
+  AUDIT_URL: http://audit:8000
+  GATEWAY_URL: http://gateway:8000
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 40s
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: securebank
+      POSTGRES_PASSWORD: securebank
+      POSTGRES_DB: securebank
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U securebank -d securebank"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  auth:
+    build: .
+    environment:
+      <<: *env
+      SERVICE_NAME: auth
+      SERVICE_MODULE: auth_service.main:app
+      DATABASE_URL: postgresql+psycopg://securebank:securebank@postgres:5432/auth
+    ports:
+      - "8001:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+
+  accounts:
+    build: .
+    environment:
+      <<: *env
+      SERVICE_NAME: accounts
+      SERVICE_MODULE: account_service.main:app
+      DATABASE_URL: postgresql+psycopg://securebank:securebank@postgres:5432/accounts
+    ports:
+      - "8002:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+
+  transactions:
+    build: .
+    environment:
+      <<: *env
+      SERVICE_NAME: transactions
+      SERVICE_MODULE: transaction_service.main:app
+      DATABASE_URL: postgresql+psycopg://securebank:securebank@postgres:5432/transactions
+    ports:
+      - "8003:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      accounts: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+
+  transfers:
+    build: .
+    environment:
+      <<: *env
+      SERVICE_NAME: transfers
+      SERVICE_MODULE: transfer_service.main:app
+      DATABASE_URL: postgresql+psycopg://securebank:securebank@postgres:5432/transfers
+    ports:
+      - "8004:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      accounts: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+
+  notifications:
+    build: .
+    environment:
+      <<: *env
+      SERVICE_NAME: notifications
+      SERVICE_MODULE: notification_service.main:app
+      DATABASE_URL: postgresql+psycopg://securebank:securebank@postgres:5432/notifications
+    ports:
+      - "8005:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+
+  audit:
+    build: .
+    environment:
+      <<: *env
+      SERVICE_NAME: audit
+      SERVICE_MODULE: audit_service.main:app
+      DATABASE_URL: postgresql+psycopg://securebank:securebank@postgres:5432/audit
+    ports:
+      - "8006:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+
+  gateway:
+    build: .
+    environment:
+      <<: *env
+      SERVICE_NAME: gateway
+      SERVICE_MODULE: gateway_service.main:app
+      DATABASE_URL: sqlite:////tmp/gateway.db
+    ports:
+      - "8080:8000"
+    depends_on:
+      auth: { condition: service_healthy }
+      accounts: { condition: service_healthy }
+      transactions: { condition: service_healthy }
+      transfers: { condition: service_healthy }
+      notifications: { condition: service_healthy }
+      audit: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+
+  ops:
+    build: .
+    environment:
+      <<: *env
+      SERVICE_NAME: ops
+      SERVICE_MODULE: ops_service.main:app
+      DATABASE_URL: sqlite:////tmp/ops.db
+      OPS_STATE_PATH: /srv/artifacts/ops/state.json
+    ports:
+      - "8090:8000"
+    volumes:
+      - opsstate:/srv/artifacts
+    depends_on:
+      gateway: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - gateway
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: securebank
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  pgdata:
+  opsstate:

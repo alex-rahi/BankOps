@@ -1,0 +1,128 @@
+stages:
+  - Validate
+  - Security scan
+  - Build
+  - Deploy development
+  - Deploy staging
+  - Production approval
+  - Deploy production
+
+variables:
+  TF_VAR_create_infrastructure: "false"
+  TF_IN_AUTOMATION: "true"
+
+.terraform:
+  image:
+    name: hashicorp/terraform:1.10.3
+    entrypoint: [""]
+  before_script:
+    - cd infra/terraform/envs/${TF_ENV:-dev}
+    - terraform init -backend=false -input=false
+
+fmt:
+  extends: .terraform
+  stage: Validate
+  script:
+    - terraform fmt -check -recursive ../../../
+
+validate-dev:
+  extends: .terraform
+  stage: Validate
+  variables:
+    TF_ENV: dev
+  script:
+    - terraform validate
+
+validate-staging:
+  extends: .terraform
+  stage: Validate
+  variables:
+    TF_ENV: staging
+  script:
+    - terraform validate
+
+validate-prod:
+  extends: .terraform
+  stage: Validate
+  variables:
+    TF_ENV: prod
+  script:
+    - terraform validate
+
+iac-scan:
+  stage: Security scan
+  image:
+    name: aquasec/trivy:0.58.1
+    entrypoint: [""]
+  script:
+    - trivy config --exit-code 1 --severity HIGH,CRITICAL infra/terraform
+
+plan-dev:
+  extends: .terraform
+  stage: Build
+  variables:
+    TF_ENV: dev
+  script:
+    - |
+      if [ "$TF_VAR_create_infrastructure" != "true" ]; then
+        echo "create_infrastructure is false. Plan would show zero AWS resources."
+      fi
+    - terraform plan -input=false -out=tfplan
+  artifacts:
+    paths:
+      - infra/terraform/envs/dev/tfplan
+    expire_in: 7 days
+  rules:
+    - when: manual
+
+apply-dev:
+  extends: .terraform
+  stage: Deploy development
+  environment:
+    name: development
+  resource_group: terraform-dev
+  variables:
+    TF_ENV: dev
+  script:
+    - |
+      echo "Refusing automatic apply. A human runs terraform apply after reviewing the plan artifact."
+      exit 1
+  rules:
+    - when: manual
+
+apply-staging:
+  extends: .terraform
+  stage: Deploy staging
+  environment:
+    name: staging
+  resource_group: terraform-staging
+  variables:
+    TF_ENV: staging
+  script:
+    - echo "Manual staging apply is not executed by this repository."
+    - exit 1
+  rules:
+    - when: manual
+
+production-approval:
+  stage: Production approval
+  image: alpine:3.21
+  script:
+    - echo "Production infrastructure changes require a separate approval from application deployment."
+  rules:
+    - when: manual
+
+apply-prod:
+  extends: .terraform
+  stage: Deploy production
+  environment:
+    name: production
+  resource_group: terraform-prod
+  variables:
+    TF_ENV: prod
+  needs: ["production-approval"]
+  script:
+    - echo "Production apply is refused by default."
+    - exit 1
+  rules:
+    - when: manual

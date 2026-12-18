@@ -1,0 +1,12 @@
+# Copy to backend.tf only after the state bucket and lock table exist.
+# Do not commit a populated backend that points at a real account without review.
+#
+# terraform {
+#   backend "s3" {
+#     bucket         = "securebank-terraform-state"
+#     key            = "env/dev/terraform.tfstate"
+#     region         = "us-east-1"
+#     dynamodb_table = "securebank-terraform-locks"
+#     encrypt        = true
+#   }
+# }

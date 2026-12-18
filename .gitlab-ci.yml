@@ -1,0 +1,67 @@
+# Parent pipeline. Backend jobs are included. Mobile and infrastructure run as child pipelines.
+# Production deployment is manual. Store distribution and AWS apply stay disabled unless explicitly enabled.
+
+stages:
+  - Validate
+  - Install dependencies
+  - Lint
+  - Unit test
+  - Security scan
+  - Build
+  - Integration test
+  - Package
+  - Deploy development
+  - Deploy staging
+  - User acceptance testing
+  - Production approval
+  - Deploy production
+  - Post-deployment verification
+  - Rollback
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  ENABLE_STORE_DISTRIBUTION: "false"
+  ENABLE_IMAGE_PUSH: "false"
+  TF_VAR_create_infrastructure: "false"
+  SECUREBANK_ENV: "ci"
+
+default:
+  interruptible: true
+  timeout: 30m
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+include:
+  - local: .gitlab/ci/backend.yml
+
+mobile-delivery:
+  stage: Build
+  trigger:
+    include: .gitlab/ci/mobile.yml
+    strategy: depend
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - changes: [mobile/**/*]
+      when: on_success
+
+infrastructure:
+  stage: Validate
+  trigger:
+    include: .gitlab/ci/infra.yml
+    strategy: depend
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - changes: [infra/**/*]
+      when: on_success
